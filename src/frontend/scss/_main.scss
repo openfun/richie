@@ -11,6 +11,8 @@
 
 // Our variables must be imported before Bootstrap code so they can override it
 @import './settings/fonts';
+// Bootstrap 5 underlines links by default, Bootstrap 4 did not.
+$link-decoration: none;
 @import 'bootstrap/scss/functions';
 @import 'bootstrap/scss/variables';
 
