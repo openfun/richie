@@ -2,6 +2,27 @@
 // Button objects
 //
 
+// Bootstrap 5 `button-size` and `button-variant` only set `--bs-btn-*` CSS
+// variables, consumed by the `.btn` class that we do not use. We override them
+// to keep the Bootstrap 4 behavior (direct CSS properties) in all our buttons.
+@mixin button-size($padding-y, $padding-x, $font-size, $border-radius) {
+  padding: $padding-y $padding-x;
+  @include font-size($font-size);
+  @if $border-radius {
+    border-radius: $border-radius;
+  }
+}
+
+@mixin button-variant($background, $border) {
+  background-color: $background;
+  border-color: $border;
+
+  &:hover {
+    background-color: shade-color($background, 7.5%);
+    border-color: shade-color($border, 10%);
+  }
+}
+
 //
 // Button mixin implements the Bootstrap class ".btn" in a mixin
 //
