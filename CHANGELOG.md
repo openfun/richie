@@ -10,6 +10,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Allow to retry a payment after a refused payment without refreshing the page
 - Align the batch order payment button in the dashboard
 - Show the payment button on batch orders with a failed card payment
 

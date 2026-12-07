@@ -92,6 +92,7 @@ export const BatchOrderPaymentModal = ({ batchOrder, ...props }: Props) => {
   const modals = useModals();
   const { submitForPayment } = useBatchOrdersActions();
   const pay = async () => {
+    setError(undefined);
     setState(ComponentStates.LOADING);
     try {
       const paymentResponse = await submitForPayment({
@@ -114,6 +115,7 @@ export const BatchOrderPaymentModal = ({ batchOrder, ...props }: Props) => {
 
   const handleError = (messageId: string = PaymentErrorMessageId.ERROR_DEFAULT) => {
     setState(ComponentStates.ERROR);
+    setPayment(undefined);
 
     if (messageId === PaymentErrorMessageId.ERROR_ABORT) {
       setError(intl.formatMessage(messages.abortError));

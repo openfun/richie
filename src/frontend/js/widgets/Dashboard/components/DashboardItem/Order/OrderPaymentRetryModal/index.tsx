@@ -92,6 +92,7 @@ export const OrderPaymentRetryModal = ({ installment, order, ...props }: Props) 
   const modals = useModals();
 
   const pay = async () => {
+    setError(undefined);
     setState(ComponentStates.LOADING);
     try {
       const paymentResponse = await API.user.orders.submit_installment_payment(order.id, {
@@ -113,6 +114,7 @@ export const OrderPaymentRetryModal = ({ installment, order, ...props }: Props) 
 
   const handleError = (messageId: string = PaymentErrorMessageId.ERROR_DEFAULT) => {
     setState(ComponentStates.ERROR);
+    setPayment(undefined);
     setError(messageId);
   };
 
