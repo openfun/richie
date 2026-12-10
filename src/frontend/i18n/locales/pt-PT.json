@@ -1,12 +1,4 @@
 {
-  "16uca+": {
-    "description": "",
-    "message": "Sub \"{value}\""
-  },
-  "9vqPaF": {
-    "description": "",
-    "message": "Raiz"
-  },
   "Dashboard.components.SearchBar.clearSearchButtonLabel": {
     "description": "Label of the dashboard search bar clear button",
     "message": "limpar pesquisa atual"
