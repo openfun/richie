@@ -16,10 +16,15 @@ import OpenEdxDogwoodApiInterface from './lms/openedx-dogwood';
 import OpenEdxHawthornApiInterface from './lms/openedx-hawthorn';
 import OpenEdxFonzieApiInterface from './lms/openedx-fonzie';
 import OpenEdxFonzieKeycloakApiInterface from './lms/openedx-fonzie-keycloak';
+import { LMS_BACKENDS } from './configuration';
 
 const AuthenticationAPIHandler = (): Nullable<APIAuthentication> => {
   const AUTHENTICATION: AuthenticationBackend = context?.authentication;
   if (!AUTHENTICATION) return null;
+
+  // The `next_url` is configured on the LMS backend, use the one of the LMS
+  // the authentication is delegated to.
+  const nextURL = LMS_BACKENDS.find((lms) => lms.endpoint === AUTHENTICATION.endpoint)?.next_url;
 
   switch (AUTHENTICATION.backend) {
     case APIBackend.DUMMY:
@@ -29,7 +34,7 @@ const AuthenticationAPIHandler = (): Nullable<APIAuthentication> => {
     case APIBackend.OPENEDX_DOGWOOD:
       return OpenEdxDogwoodApiInterface(AUTHENTICATION).user;
     case APIBackend.OPENEDX_HAWTHORN:
-      return OpenEdxHawthornApiInterface(AUTHENTICATION).user;
+      return OpenEdxHawthornApiInterface(AUTHENTICATION, { routes: {}, nextURL }).user;
     case APIBackend.FONZIE:
       return OpenEdxFonzieApiInterface(AUTHENTICATION).user;
     case APIBackend.FONZIE_KEYCLOAK:
