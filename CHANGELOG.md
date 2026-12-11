@@ -8,6 +8,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Use the `next_url` of the LMS backend for the OpenEdX Hawthorn login and
+  register redirects of the user menu
+
 ## [3.7.0] - 2026-12-10
 
 ### Fixed
