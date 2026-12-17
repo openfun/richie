@@ -15,6 +15,7 @@ from cms.signals import post_publish
 from cms.test_utils.testcases import CMSTestCase
 
 from richie.apps.core.helpers import create_i18n_page
+from richie.apps.courses.api import get_changed_fields
 from richie.apps.courses.factories import CourseFactory, CourseRunFactory
 from richie.apps.courses.models import Course, CourseRun
 from richie.apps.courses.serializers import SyncCourseRunSerializer
@@ -654,6 +655,210 @@ class SyncCourseRunApiTestCase(CMSTestCase):
             course.extended_object.title_set.first().publisher_state,
             PUBLISHER_STATE_DEFAULT,
         )
+        mock_signal.assert_called_once_with(
+            sender=Page, instance=course.extended_object, language=None
+        )
+        mock_page_clear.assert_called_once()
+        mock_search_clear.assert_called_once()
+
+    def post_sync_to_public(self, data):
+        """
+        Post the data to the synchronization endpoint and return the mocks of the page cache
+        and search cache clearing.
+        """
+        with (
+            mock.patch.object(caches["search"], "clear") as mock_search_clear,
+            mock.patch.object(Page, "clear_cache") as mock_page_clear,
+        ):
+            response = self.client.post(
+                "/api/v1.0/course-runs-sync",
+                data,
+                content_type="application/json",
+                HTTP_AUTHORIZATION=self.authorize(data),
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"success": True})
+        return mock_page_clear, mock_search_clear
+
+    def create_synced_published_course(self, mock_signal):
+        """
+        Create a published course with a course run in "sync_to_public" mode that was already
+        synchronized once. Return the course and the data that were synchronized.
+        """
+        link = "http://example.edx:8073/courses/course-v1:edX+DemoX+01/course/"
+        course = CourseFactory(code="DemoX")
+        CourseRunFactory(
+            direct_course=course, resource_link=link, sync_mode="sync_to_public"
+        )
+        course.extended_object.publish("en")
+        course.refresh_from_db()
+
+        data = {
+            "resource_link": link,
+            "start": "2020-12-09T09:31:59.417817Z",
+            "end": "2021-03-14T09:31:59.417895Z",
+            "enrollment_start": "2020-11-09T09:31:59.417936Z",
+            "enrollment_end": "2020-12-24T09:31:59.417972Z",
+            "languages": ["en", "fr"],
+            "enrollment_count": 15682,
+            "catalog_visibility": "course_and_search",
+            "price": "59.99",
+            "price_currency": "EUR",
+            "offer": "paid",
+            "certificate_price": "19.99",
+            "certificate_offer": "paid",
+            "discounted_price": "53.99",
+            "discount": "-10%",
+            "certificate_discounted_price": "27.98",
+            "certificate_discount": "-30%",
+        }
+        self.post_sync_to_public(data)
+        mock_signal.reset_mock()
+        return course, data
+
+    def assert_course_runs_synced(self, course, data):
+        """Check that the draft and the public course runs hold the submitted data."""
+        self.assertEqual(CourseRun.objects.count(), 2)
+        draft_course_run = CourseRun.objects.get(direct_course=course)
+        self.assertEqual(SyncCourseRunSerializer(instance=draft_course_run).data, data)
+        public_course_run = CourseRun.objects.get(direct_course=course.public_extension)
+        self.assertEqual(SyncCourseRunSerializer(instance=public_course_run).data, data)
+
+    @override_settings(
+        RICHIE_DEFAULT_COURSE_RUN_SYNC_MODE="sync_to_public", TIME_ZONE="UTC"
+    )
+    def test_api_course_run_sync_existing_published_sync_to_public_unchanged(
+        self, mock_signal
+    ):
+        """
+        If the submitted data is identical to the stored one, nothing changes so the course
+        should not be reindexed and no cache should be cleared.
+        """
+        course, data = self.create_synced_published_course(mock_signal)
+
+        mock_page_clear, mock_search_clear = self.post_sync_to_public(data)
+
+        self.assert_course_runs_synced(course, data)
+        mock_signal.assert_not_called()
+        mock_page_clear.assert_not_called()
+        mock_search_clear.assert_not_called()
+
+    @override_settings(
+        RICHIE_DEFAULT_COURSE_RUN_SYNC_MODE="sync_to_public", TIME_ZONE="UTC"
+    )
+    def test_api_course_run_sync_existing_published_sync_to_public_languages_order(
+        self, mock_signal
+    ):
+        """The same languages in another order should not be considered as a change."""
+        course, data = self.create_synced_published_course(mock_signal)
+        data["languages"] = ["fr", "en"]
+
+        mock_page_clear, mock_search_clear = self.post_sync_to_public(data)
+
+        mock_signal.assert_not_called()
+        mock_page_clear.assert_not_called()
+        mock_search_clear.assert_not_called()
+        self.assertEqual(
+            CourseRun.objects.get(direct_course=course).languages, ["en", "fr"]
+        )
+
+    def test_api_course_run_sync_get_changed_fields_collections(self, _mock_signal):
+        """Collections with the same values are equal whatever their type and order."""
+        course_run = CourseRunFactory(languages=["en", "fr"])
+        queryset = CourseRun.objects.filter(pk=course_run.pk)
+
+        for languages in (["fr", "en"], {"en", "fr"}, ("fr", "en")):
+            self.assertEqual(
+                get_changed_fields(queryset, {"languages": languages}), set()
+            )
+        self.assertEqual(
+            get_changed_fields(queryset, {"languages": {"en"}}), {"languages"}
+        )
+
+    @override_settings(
+        RICHIE_DEFAULT_COURSE_RUN_SYNC_MODE="sync_to_public", TIME_ZONE="UTC"
+    )
+    def test_api_course_run_sync_existing_published_sync_to_public_does_not_publish_draft(
+        self, mock_signal
+    ):
+        """
+        If only the enrollment count changed, the unpublished changes of the course should
+        stay unpublished: the post_publish signal, which was sent by every synchronization,
+        also copies the draft course to the public page.
+        """
+        course, data = self.create_synced_published_course(mock_signal)
+        course.is_listed = not course.is_listed
+        course.save()
+        data["enrollment_count"] = 15683
+
+        self.post_sync_to_public(data)
+
+        public_course = Course.objects.get(pk=course.public_extension_id)
+        self.assertNotEqual(public_course.is_listed, course.is_listed)
+
+    @override_settings(
+        RICHIE_DEFAULT_COURSE_RUN_SYNC_MODE="sync_to_public", TIME_ZONE="UTC"
+    )
+    def test_api_course_run_sync_existing_published_sync_to_public_enrollment_count(
+        self, mock_signal
+    ):
+        """
+        If only the enrollment count changed, it should be updated on both course runs
+        without reindexing the course nor clearing the search cache, but the cache of the
+        course pages should be cleared by default.
+        """
+        course, data = self.create_synced_published_course(mock_signal)
+        data["enrollment_count"] = 15683
+
+        mock_page_clear, mock_search_clear = self.post_sync_to_public(data)
+
+        self.assert_course_runs_synced(course, data)
+        mock_signal.assert_not_called()
+        mock_search_clear.assert_not_called()
+        mock_page_clear.assert_called_once()
+
+    @override_settings(
+        RICHIE_DEFAULT_COURSE_RUN_SYNC_MODE="sync_to_public",
+        RICHIE_COURSE_RUN_SYNC_CLEAR_PAGE_CACHE_ON_ENROLLMENT_COUNT_CHANGE=False,
+        TIME_ZONE="UTC",
+    )
+    def test_api_course_run_sync_existing_published_sync_to_public_count_setting(
+        self, mock_signal
+    ):
+        """
+        If only the enrollment count changed and the cache of the course pages is configured not
+        to be cleared for this change, no cache should be cleared.
+        """
+        course, data = self.create_synced_published_course(mock_signal)
+        data["enrollment_count"] = 15683
+
+        mock_page_clear, mock_search_clear = self.post_sync_to_public(data)
+
+        self.assert_course_runs_synced(course, data)
+        mock_signal.assert_not_called()
+        mock_search_clear.assert_not_called()
+        mock_page_clear.assert_not_called()
+
+    @override_settings(
+        RICHIE_DEFAULT_COURSE_RUN_SYNC_MODE="sync_to_public",
+        RICHIE_COURSE_RUN_SYNC_CLEAR_PAGE_CACHE_ON_ENROLLMENT_COUNT_CHANGE=False,
+        TIME_ZONE="UTC",
+    )
+    def test_api_course_run_sync_existing_published_sync_to_public_other_field(
+        self, mock_signal
+    ):
+        """
+        If a field other than the enrollment count changed, the course should be reindexed and
+        all the caches should be cleared, whatever the setting for the enrollment count.
+        """
+        course, data = self.create_synced_published_course(mock_signal)
+        data["end"] = "2021-04-14T09:31:59.417895Z"
+        data["enrollment_count"] = 15683
+
+        mock_page_clear, mock_search_clear = self.post_sync_to_public(data)
+
+        self.assert_course_runs_synced(course, data)
         mock_signal.assert_called_once_with(
             sender=Page, instance=course.extended_object, language=None
         )
