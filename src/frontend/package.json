@@ -148,7 +148,7 @@
     "workerDirectory": "../richie/static/richie/js"
   },
   "volta": {
-    "node": "24.21.0",
+    "node": "24.22.1",
     "yarn": "1.22.22"
   },
   "devDependencies": {
