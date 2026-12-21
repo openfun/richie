@@ -8,6 +8,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+- Upgrade Node.js to 24.22.1 to fix a security vulnerability
+
 ### Fixed
 
 - Use the `next_url` of the LMS backend for the OpenEdX Hawthorn login and

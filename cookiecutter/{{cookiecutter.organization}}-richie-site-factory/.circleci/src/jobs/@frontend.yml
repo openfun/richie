@@ -5,7 +5,7 @@ build-front-production:
     site:
       type: string
   docker:
-    - image: cimg/node:24.21
+    - image: cimg/node:24.22.1
   working_directory: ~/fun/sites/<< parameters.site >>/src/frontend/
   steps:
     - checkout:
@@ -33,7 +33,7 @@ lint-front:
     site:
       type: string
   docker:
-    - image: cimg/node:24.21
+    - image: cimg/node:24.22.1
   working_directory: ~/fun/sites/<< parameters.site >>/src/frontend/
   steps:
     - checkout:
