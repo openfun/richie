@@ -845,7 +845,7 @@ jobs:
             # code change on our side).
             cp ~/fun/src/frontend/yarn.lock .
             # Install the sass library/compiler
-            yarn add sass
+            yarn add sass@^1
             # Install the package locally
             yarn add file:/home/circleci/fun/src/frontend
             # Create a scss file to compile that imports the package main entry
