@@ -121,4 +121,28 @@ def update_course_on_publish(sender, course_key, **kwargs):
     update_course(course_key)
 ```
 
+## Cache invalidation
+
+When a synchronization modifies a course run that is published on a course page, Richie reindexes the
+course and clears the cache of the course pages and the search (catalog) cache, so that the changes
+are visible. A synchronization that does not change any value does none of this.
+
+Reindexing a course sends the `post_publish` signal, which also copies the draft course settings
+(`code`, `duration`, `effort`, `is_listed` and `is_self_paced`) and all its draft course runs to the
+public page. A synchronization that skips the reindexing, because nothing changed or only the
+enrollment count did, does not publish them anymore: unpublished changes of a course need to be
+published, as for any other change of a course.
+
+The enrollment count is not indexed, so a synchronization that only changes the enrollment count
+does not reindex the course nor clear the search cache. It still clears the cache of the course
+pages, which can only be invalidated for the whole site. If your LMS sends a synchronization at
+each enrollment, this empties the cache of every page very often. In that case you can set
+`RICHIE_COURSE_RUN_SYNC_CLEAR_PAGE_CACHE_ON_ENROLLMENT_COUNT_CHANGE` to `False` (default `True`).
+The enrollment count shown on the course page is then updated when the cache of the page expires
+(see `CMS_CACHE_DURATIONS`) or when the page cache is cleared by another change.
+
+```python
+RICHIE_COURSE_RUN_SYNC_CLEAR_PAGE_CACHE_ON_ENROLLMENT_COUNT_CHANGE = False
+```
+
 [sync-api]: api/course-run-synchronization-api

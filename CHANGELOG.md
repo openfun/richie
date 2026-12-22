@@ -14,6 +14,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Skip the reindexing and the cache clearing of the course run synchronization
+  when the data did not change, and the reindexing and the search cache
+  clearing when only the enrollment count did. The page cache can be kept in
+  that case with the
+  `RICHIE_COURSE_RUN_SYNC_CLEAR_PAGE_CACHE_ON_ENROLLMENT_COUNT_CHANGE` setting.
+  Those synchronizations no longer publish the draft course settings and
+  course runs to the public page as a side effect
 - Use the `next_url` of the LMS backend for the OpenEdX Hawthorn login and
   register redirects of the user menu
 

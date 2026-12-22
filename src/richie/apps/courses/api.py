@@ -63,7 +63,31 @@ class CourseRunsViewSet(ModelViewSet):
         return [permission() for permission in permission_classes]
 
 
-# pylint: disable=too-many-locals,too-many-branches
+def _normalize(value):
+    """Compare multiple values without regard to their type and order."""
+    return sorted(value) if isinstance(value, (list, set, tuple)) else value
+
+
+def get_changed_fields(course_runs, data):
+    """
+    Return the names of the fields of `data` whose value differs from the stored one in at least
+    one of the course runs. A value that can not be compared safely counts as a change, so that
+    the callers only skip work when they are sure that nothing changed.
+    """
+    if not data:
+        return set()
+
+    changed_fields = set()
+    for stored_values in course_runs.values(*data.keys()):
+        changed_fields.update(
+            field
+            for field, value in stored_values.items()
+            if _normalize(value) != _normalize(data[field])
+        )
+    return changed_fields
+
+
+# pylint: disable=too-many-locals,too-many-branches,too-many-statements
 def sync_course_run(data):
     """ "
     Synchronize a course run from its data.
@@ -129,31 +153,56 @@ def sync_course_run(data):
                 CourseRunSyncMode.SYNC_TO_PUBLIC,
             ]
         ):
-            nb_updated = CourseRun.objects.filter(
+            course_runs_to_update = CourseRun.objects.filter(
                 Q(pk=course_run.pk)
                 | Q(
                     draft_course_run__sync_mode=CourseRunSyncMode.SYNC_TO_PUBLIC,
                     draft_course_run=course_run,
                 )
-            ).update(**validated_data)
+            )
+            changed_fields = get_changed_fields(course_runs_to_update, validated_data)
+            if changed_fields:
+                nb_updated = course_runs_to_update.update(**validated_data)
+            else:
+                nb_updated = course_runs_to_update.count()
 
             public_course = course_run.direct_course.public_extension
             if course_run.sync_mode == CourseRunSyncMode.SYNC_TO_PUBLIC:
                 if public_course:
                     # If the public course run did not exist yet it has to be created
-                    if nb_updated == 1:
+                    public_course_run_created = nb_updated == 1
+                    if public_course_run_created:
                         public_course.copy_relations(course_run.direct_course)
 
-                    # What we did has changed the public course page. We must reindex it
-                    cms_signals.post_publish.send(
-                        sender=Page,
-                        instance=course_run.direct_course.extended_object,
-                        language=None,
+                    # Nothing to do if the submitted data did not change anything
+                    if not (public_course_run_created or changed_fields):
+                        continue
+
+                    # The enrollment count is not indexed, so when it is the only field that
+                    # changed, the course does not have to be reindexed and the search
+                    # cache (catalog) is still valid.
+                    reindex = public_course_run_created or bool(
+                        changed_fields - {"enrollment_count"}
                     )
+                    if reindex:
+                        # What we did has changed the public course page. We must reindex it
+                        cms_signals.post_publish.send(
+                            sender=Page,
+                            instance=course_run.direct_course.extended_object,
+                            language=None,
+                        )
                     # We also need to clear the cache of the public course page
-                    # and the search index (catalog)
-                    course_run.direct_course.extended_object.clear_cache()
-                    caches["search"].clear()
+                    # and the search index (catalog). The cache of the course pages can only
+                    # be invalidated for the whole site, so the setting allows to keep it
+                    # when the only change is the enrollment count.
+                    if reindex or getattr(
+                        settings,
+                        "RICHIE_COURSE_RUN_SYNC_CLEAR_PAGE_CACHE_ON_ENROLLMENT_COUNT_CHANGE",
+                        True,
+                    ):
+                        course_run.direct_course.extended_object.clear_cache()
+                    if reindex:
+                        caches["search"].clear()
             else:
                 course_run.refresh_from_db()
                 course_run.mark_course_dirty()
