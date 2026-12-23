@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, VariantType } from '@openfun/cunningham-react';
 import { defineMessages, FormattedMessage } from 'react-intl';
 import { PaymentMode, useSaleTunnelContext } from 'components/SaleTunnel/GenericSaleTunnel';
@@ -110,6 +111,7 @@ const SubscriptionButton = ({ buildOrderPayload }: Props) => {
     paymentMode,
   } = useSaleTunnelContext();
 
+  const queryClient = useQueryClient();
   const { methods: orderMethods } = useOrders(undefined, { enabled: false });
   const { methods: batchOrderMethods } = useBatchOrder();
   const [state, setState] = useState<ComponentStates>(ComponentStates.IDLE);
@@ -157,6 +159,7 @@ const SubscriptionButton = ({ buildOrderPayload }: Props) => {
       voucher_code: voucherCode,
     });
 
+    await queryClient.refetchQueries({ queryKey: ['user'], exact: true });
     orderMethods.create(payload, {
       onError: async (createOrderError: HttpError) => {
         if (createOrderError.responseBody) {
