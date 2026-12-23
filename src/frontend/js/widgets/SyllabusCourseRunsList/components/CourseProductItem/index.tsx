@@ -246,7 +246,6 @@ const CourseProductItem = ({ productId, course, compact = false }: CourseProduct
     },
     {
       refetchOnMount: 'always',
-      refetchOnWindowFocus: 'always',
     },
   );
 

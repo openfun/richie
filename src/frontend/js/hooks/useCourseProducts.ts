@@ -22,6 +22,7 @@ export const messages = defineMessages({
 const props: UseResourcesProps<Offering, CourseProductQueryFilters, API['courses']['products']> = {
   queryKey: ['courses-products'],
   apiInterface: () => useJoanieApi().courses.products,
+  session: true,
   messages,
 };
 

@@ -16,6 +16,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Use the `next_url` of the LMS backend for the OpenEdX Hawthorn login and
   register redirects of the user menu
+- Refetch course products with the refreshed session token and refresh the
+  session before creating an order, to prevent 401 errors on expired tokens
 
 ## [3.7.0] - 2026-12-10
 

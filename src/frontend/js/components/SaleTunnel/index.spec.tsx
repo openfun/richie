@@ -129,6 +129,7 @@ describe.each([
 
     const { 'pref-lang': prefLang, ...openEdxAccount } = openApiEdxProfile;
 
+    fetchMock.get(`https://auth.test/api/v1.0/user/me`, richieUser);
     fetchMock.get(`https://auth.test/api/user/v1/accounts/${richieUser.username}`, openEdxAccount);
     fetchMock.get(`https://auth.test/api/user/v1/preferences/${richieUser.username}`, {
       'pref-lang': prefLang,
@@ -227,6 +228,7 @@ describe.each([
     );
 
     // - Route to create order should have been called
+    nbApiCalls += 1; // session refresh
     nbApiCalls += 1; // order create
     nbApiCalls += 1; // useProductOrder call (invalidate from create)
 
