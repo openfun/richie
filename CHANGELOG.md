@@ -14,6 +14,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Prevent confirming a quote with an empty or negative total amount
 - Use the `next_url` of the LMS backend for the OpenEdX Hawthorn login and
   register redirects of the user menu
 

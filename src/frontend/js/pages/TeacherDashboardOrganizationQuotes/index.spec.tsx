@@ -202,4 +202,44 @@ describe('pages/TeacherDashboardOrganizationQuotes', () => {
     expect(confirmQuoteButton).toBeVisible();
     expect(confirmQuoteButton).toBeDisabled();
   });
+
+  it('should not allow to confirm a quote with an empty or negative total amount', async () => {
+    const quoteQuoted = OrganizationQuoteFactory({
+      batch_order: {
+        state: BatchOrderState.QUOTED,
+        available_actions: { next_action: 'confirm_quote', download_quote: true },
+      },
+    }).one();
+    fetchMock.get(`https://joanie.endpoint/api/v1.0/organizations/`, []);
+    const organization = OrganizationFactory({ abilities: { confirm_quote: true } }).one();
+    fetchMock.get('https://joanie.endpoint/api/v1.0/organizations/1/', organization);
+    fetchMock.get(`https://joanie.endpoint/api/v1.0/organizations/1/quotes/?page=1&page_size=10`, {
+      results: [quoteQuoted],
+      count: 1,
+      previous: null,
+      next: null,
+    });
+
+    render(<TeacherDashboardOrganizationQuotes />, {
+      routerOptions: {
+        path: '/organizations/:organizationId/quotes',
+        initialEntries: ['/organizations/1/quotes'],
+      },
+    });
+
+    await expectNoSpinner();
+    await user.click(await screen.findByRole('button', { name: /confirm quote/i }));
+    await screen.findByText('Required, must be a positive number or zero');
+
+    const amountInput = screen.getByLabelText(/total amount/i);
+    const submitButton = screen.getByRole('button', { name: /confirm quote/i });
+    expect(submitButton).toBeDisabled();
+
+    await user.type(amountInput, '-1');
+    expect(submitButton).toBeDisabled();
+
+    await user.clear(amountInput);
+    await user.type(amountInput, '0');
+    expect(submitButton).not.toBeDisabled();
+  });
 });

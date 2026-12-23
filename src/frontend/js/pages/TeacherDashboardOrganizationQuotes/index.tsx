@@ -122,6 +122,11 @@ const messages = defineMessages({
     id: 'components.OrganizationQuotesTable.modalAmountLabel',
     description: 'Label for the total amount in the modal',
   },
+  modalAmountHelp: {
+    defaultMessage: 'Required, must be a positive number or zero',
+    id: 'components.OrganizationQuotesTable.modalAmountHelp',
+    description: 'Help text for the total amount in the confirm quote modal',
+  },
   modalCancel: {
     defaultMessage: 'Cancel',
     id: 'components.OrganizationQuotesTable.modalCancel',
@@ -555,7 +560,11 @@ const TeacherDashboardOrganizationQuotes = () => {
         title={intl.formatMessage(messages.modalTitle)}
         size={ModalSize.MEDIUM}
         actions={
-          <Button size="small" onClick={handleConfirmQuote}>
+          <Button
+            size="small"
+            onClick={handleConfirmQuote}
+            disabled={!amount || Number(amount) < 0}
+          >
             {intl.formatMessage(messages.confirmQuote)}
           </Button>
         }
@@ -563,7 +572,9 @@ const TeacherDashboardOrganizationQuotes = () => {
         <div className="dashboard__quote__modal">
           <Input
             type="number"
+            min={0}
             label={intl.formatMessage(messages.modalAmountLabel)}
+            text={intl.formatMessage(messages.modalAmountHelp)}
             onChange={(e) => setAmount(e.target.value)}
             value={amount}
           />
