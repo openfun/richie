@@ -22,7 +22,8 @@ def get_release():
     """Get the current release of the application.
 
     By release, we mean the release from the version.json file à la Mozilla [1]
-    (if any). If this file has not been found, it defaults to "NA".
+    (if any). If this file has not been found or cannot be read as a valid
+    version object, it defaults to "NA".
 
     [1]
     https://github.com/mozilla-services/Dockerflow/blob/master/docs/version_object.md
@@ -31,9 +32,18 @@ def get_release():
     # CI during the Docker image build
     try:
         with open(os.path.join(BASE_DIR, "version.json"), encoding="utf8") as version:
-            return json.load(version)["version"]
-    except FileNotFoundError:
+            data = json.load(version)
+    except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError):
         return "NA"  # Default: not available
+
+    if not isinstance(data, dict):
+        return "NA"
+
+    release = data.get("version")
+    if not isinstance(release, str) or not release.strip():
+        return "NA"
+
+    return release
 
 
 class StyleguideMixin:

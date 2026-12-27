@@ -39,11 +39,55 @@ class GetReleaseTestCase(TestCase):
     @mock.patch("builtins.open", mock.mock_open(read_data="""{"foo": "3ba84e7"}"""))
     def test_get_release_from_an_invalid_version_file(self, *args):
         """
-        Get release from the version.json file that is supposed to exists (and
-        not be formatted as expected) as we mock the open function
+        When version.json exists but lacks the "version" key, get_release()
+        should return the default value instead of crashing.
         """
-        with self.assertRaises(KeyError):
-            get_release()
+        self.assertEqual(get_release(), "NA")
+
+    @mock.patch("builtins.open", mock.mock_open(read_data="{invalid json"))
+    def test_get_release_from_malformed_json(self, *args):
+        """
+        When version.json contains invalid JSON, get_release() should return
+        the default value instead of crashing.
+        """
+        self.assertEqual(get_release(), "NA")
+
+    @mock.patch(
+        "builtins.open",
+        side_effect=UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"),
+    )
+    def test_get_release_from_invalid_utf8_version_file(self, *args):
+        """
+        When version.json cannot be decoded as UTF-8, get_release() should
+        return the default value instead of crashing.
+        """
+        self.assertEqual(get_release(), "NA")
+
+    def test_get_release_from_non_dict_json(self):
+        """
+        When version.json contains valid JSON that is not an object (e.g. null,
+        list, string, number), get_release() should return the default value.
+        """
+        for payload in ("null", "[]", '"1.0.1"', "123"):
+            with self.subTest(payload=payload):
+                with mock.patch("builtins.open", mock.mock_open(read_data=payload)):
+                    self.assertEqual(get_release(), "NA")
+
+    def test_get_release_from_empty_or_non_string_version(self):
+        """
+        When version.json has an empty, whitespace-only, or non-string
+        "version" value, get_release() should return the default value.
+        """
+        for payload in (
+            '{"version": ""}',
+            '{"version": "   "}',
+            '{"version": null}',
+            '{"version": 123}',
+            '{"version": ["1.0.1"]}',
+        ):
+            with self.subTest(payload=payload):
+                with mock.patch("builtins.open", mock.mock_open(read_data=payload)):
+                    self.assertEqual(get_release(), "NA")
 
     @mock.patch.object(CoursesViewSet, "list", spec=True, return_value=Response({}))
     def test_configuration_restframework_htaccess(self, _mock_list):

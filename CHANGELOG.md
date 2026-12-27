@@ -14,6 +14,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Fall back to `"NA"` in `get_release()` when `version.json` is malformed or
+  missing a valid `version` value
 - Use the `next_url` of the LMS backend for the OpenEdX Hawthorn login and
   register redirects of the user menu
 
